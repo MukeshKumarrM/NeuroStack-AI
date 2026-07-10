@@ -1,0 +1,119 @@
+# NeuroStack AI Helm Values
+replicaCount:
+  backend: 2
+  frontend: 2
+  worker: 2
+
+image:
+  backend:
+    repository: ghcr.io/neurostack/neurostack-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: ghcr.io/neurostack/neurostack-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+
+service:
+  backend:
+    type: ClusterIP
+    port: 8000
+  frontend:
+    type: ClusterIP
+    port: 3000
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+  hosts:
+    - host: neurostack.ai
+      paths:
+        - path: /
+          pathType: Prefix
+          service: frontend
+    - host: api.neurostack.ai
+      paths:
+        - path: /
+          pathType: Prefix
+          service: backend
+  tls:
+    - secretName: neurostack-tls
+      hosts:
+        - neurostack.ai
+        - api.neurostack.ai
+
+resources:
+  backend:
+    requests:
+      memory: 512Mi
+      cpu: 250m
+    limits:
+      memory: 2Gi
+      cpu: 1000m
+  frontend:
+    requests:
+      memory: 256Mi
+      cpu: 100m
+    limits:
+      memory: 512Mi
+      cpu: 500m
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+postgresql:
+  enabled: true
+  auth:
+    username: neurostack
+    password: neurostack
+    database: neurostack_db
+  primary:
+    persistence:
+      size: 20Gi
+
+redis:
+  enabled: true
+  auth:
+    enabled: false
+  master:
+    persistence:
+      size: 5Gi
+
+minio:
+  enabled: true
+  auth:
+    rootUser: minioadmin
+    rootPassword: minioadmin
+  persistence:
+    size: 50Gi
+
+qdrant:
+  enabled: true
+  persistence:
+    size: 10Gi
+
+env:
+  SECRET_KEY: "change-me-in-production"
+  OPENAI_API_KEY: ""
+  ANTHROPIC_API_KEY: ""
+  GOOGLE_CLIENT_ID: ""
+  GOOGLE_CLIENT_SECRET: ""
+  GITHUB_CLIENT_ID: ""
+  GITHUB_CLIENT_SECRET: ""
+  SMTP_USER: ""
+  SMTP_PASSWORD: ""
+  FRONTEND_URL: "https://neurostack.ai"
+
+monitoring:
+  enabled: true
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+    adminPassword: admin

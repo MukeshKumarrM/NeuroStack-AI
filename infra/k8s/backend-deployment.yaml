@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: neurostack-backend
+  namespace: neurostack
+  labels:
+    app: neurostack-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: neurostack-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: neurostack-backend
+    spec:
+      containers:
+        - name: backend
+          image: neurostack/backend:latest
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: neurostack-secrets
+                  key: database-url
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: neurostack-secrets
+                  key: secret-key
+            - name: REDIS_URL
+              value: "redis://neurostack-redis:6379"
+            - name: MINIO_ENDPOINT
+              value: "neurostack-minio:9000"
+            - name: QDRANT_HOST
+              value: "neurostack-qdrant"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "2Gi"
+              cpu: "1000m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          volumeMounts:
+            - name: model-storage
+              mountPath: /app/models
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: model-storage-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: neurostack-backend
+  namespace: neurostack
+spec:
+  selector:
+    app: neurostack-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP
